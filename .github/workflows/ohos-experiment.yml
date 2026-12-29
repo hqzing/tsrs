@@ -1,0 +1,50 @@
+name: OpenHarmony experiment
+
+on:
+  push:
+    branches: [ohos-support-experiment]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oxc-project/setup-rust@3d6fb132fbe7cdcb66bf8ec193911c2945369d12 # v1.0.17
+        with:
+          restore-cache: false
+          save-cache: false
+
+      - run: rustup target add aarch64-unknown-linux-ohos
+
+      - name: Setup OpenHarmony SDK
+        uses: openharmony-rs/setup-ohos-sdk@b312caf8a43bb836aa24c08f65f97e1f09a89cad # v1.0.1
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/aarch64-unknown-linux-ohos
+          key: ohos-experiment-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ohos-experiment-
+
+      - name: Build tsrs
+        run: cargo build --profile dev --locked -p tsrs_cli --features tsrs_cli/noembed --target aarch64-unknown-linux-ohos
+
+      - name: Inspect binary
+        run: |
+          file target/aarch64-unknown-linux-ohos/dev/tsrs
+          readelf -d target/aarch64-unknown-linux-ohos/dev/tsrs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tsrs-aarch64-unknown-linux-ohos
+          path: target/aarch64-unknown-linux-ohos/dev/tsrs
+          if-no-files-found: error
+          retention-days: 3
